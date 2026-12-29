@@ -6,6 +6,8 @@ funcione en un HTC One M7 con el núcleo que ya trae el teléfono y sin Android 
 **Estado: la v1 arranca en el teléfono** (2026-12-29): escritorio, táctil y búsqueda de redes Wi-Fi.
 La v2 se ve con sus colores y el PC ya encuentra su puerto USB.
 
+- **v4** (puesta en el teléfono; falta ver si completa la conexión): el Wi-Fi encontraba redes pero no se conectaba. `wpa_supplicant` no podía usar
+  `nl80211` con el núcleo de HTC y caía a un método antiguo que no completa el intercambio de claves.
 - **v3** (actualización, sin probar aún en el teléfono): la animación de arranque iba a unos 2 fotogramas por segundo;
   el logotipo se amplía ahora con enteros y entre los cuatro núcleos.
 - **v2**: la pantalla ya no sale roja (el controlador `msmfb` declara el orden de los colores al revés)
