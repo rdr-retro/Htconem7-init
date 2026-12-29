@@ -1,0 +1,97 @@
+#!/sbin/sh
+# ASTEROID @VERSION@ para el HTC One M7. Instala el sistema en
+# /cache/android2rust y cambia solo /init en el arranque.
+# No toca /system ni /data (salvo la copia del arranque en /sdcard).
+# Si algo falla antes de escribir el arranque, el telefono queda como estaba.
+FD=$2
+ZIP=$3
+V=@VERSION@
+ui() { echo "ui_print $1" >&$FD; echo "ui_print" >&$FD; }
+SD=${ASTEROID_SD:-/sdcard}
+CACHE=${ASTEROID_CACHE:-/cache}
+A=$CACHE/android2rust
+NEW=$CACHE/android2rust-nuevo
+T=${ASTEROID_TMP:-/tmp}/asteroid-m7
+WROTE=0
+ilog() { echo "$V $1" >> "$CACHE/asteroid-install.log" 2>/dev/null; }
+fail() {
+  rm -rf "$NEW"
+  ui "ERROR: $1"
+  [ $WROTE = 0 ] && ui "El arranque no se ha tocado." || ui "Restaura $SD/asteroid-backup/boot-m7-original.img"
+  ilog "FALLO: $1"; exit 1
+}
+ui "ASTEROID $V para HTC One M7"
+
+# 1. El telefono
+IDENT=${ASTEROID_IDENT:-"$(getprop ro.product.device) $(getprop ro.build.product) $(getprop ro.product.board)"}
+ui "Dispositivo: $IDENT"
+OK=0
+for W in $IDENT; do case "$W" in m7|m7ul|m7univ) OK=1 ;; esac; done
+[ $OK = 1 ] || fail "no es un HTC One M7"
+if [ -z "$ASTEROID_CACHE" ]; then
+  grep -q " /cache " /proc/mounts || mount -t ext4 /dev/block/mmcblk0p36 /cache 2>/dev/null
+  grep -q "^/dev/block/mmcblk0p36 /cache " /proc/mounts || fail "/cache no es la particion esperada"
+fi
+BOOT=${ASTEROID_BOOT_DEV:-/dev/block/platform/msm_sdcc.1/by-name/boot}
+[ -e "$BOOT" ] || fail "no encuentro la particion boot"
+
+# 2. Preparar el arranque nuevo, sin escribir nada todavia
+rm -rf "$T" "$NEW"; mkdir -p "$T" "$NEW" || fail "sin sitio para preparar"
+unzip -o "$ZIP" asteroid/init asteroid/bootpatch asteroid/tamanos.txt -d "$T" >/dev/null 2>&1 || fail "no puedo leer el ZIP"
+B=$T/asteroid/bootpatch
+chmod 755 "$B" "$T/asteroid/init"
+"$B" verify-elf-arm "$T/asteroid/init" >/dev/null || fail "programa de arranque no valido"
+dd if="$BOOT" of="$T/boot.img" bs=1048576 2>/dev/null || fail "no puedo leer boot"
+"$B" info "$T/boot.img" >> "$CACHE/asteroid-install.log" 2>&1 || fail "boot no reconocido"
+"$B" extract "$T/boot.img" "$T/rd.gz" >/dev/null || fail "ramdisk"
+[ "$("$B" ramdisk-format "$T/rd.gz")" = gzip ] || fail "ramdisk en un formato inesperado"
+gzip -dc "$T/rd.gz" > "$T/rd.cpio" || fail "descomprimir ramdisk"
+if "$B" cpio-has "$T/rd.cpio" init.orig; then
+  ui "Ya habia ASTEROID: se actualiza."
+  "$B" cpio-replace "$T/rd.cpio" "$T/asteroid/init" "$T/rd2.cpio" >/dev/null || fail "cambiar init"
+else
+  mkdir -p "$SD/asteroid-backup" || fail "crear la carpeta de la copia"
+  cp "$T/boot.img" "$SD/asteroid-backup/boot-m7-original.img" && sync
+  cmp "$T/boot.img" "$SD/asteroid-backup/boot-m7-original.img" || fail "no puedo guardar la copia del arranque"
+  ui "Copia del arranque: $SD/asteroid-backup"
+  "$B" cpio-wrap "$T/rd.cpio" "$T/asteroid/init" "$T/rd2.cpio" >/dev/null || fail "cambiar init"
+fi
+gzip -9 -c "$T/rd2.cpio" > "$T/rd2.gz" || fail "comprimir ramdisk"
+"$B" pack "$T/boot.img" "$T/rd2.gz" "$T/boot2.img" >> "$CACHE/asteroid-install.log" 2>&1 || fail "montar el arranque"
+"$B" info "$T/boot2.img" >> "$CACHE/asteroid-install.log" 2>&1 || fail "arranque nuevo no valido"
+OLDSIZE=$(wc -c < "$T/boot.img" | tr -d ' ')
+SIZE=$(wc -c < "$T/boot2.img" | tr -d ' ')
+[ "$SIZE" -le "$OLDSIZE" ] || fail "el arranque nuevo no cabe"
+
+# 3. El sistema, a un lado y comprobado archivo a archivo
+FREE_KB=$(df -k "$CACHE" | tail -n +2 | tr '\n' ' ' | awk '{print $4}')
+case "$FREE_KB" in ''|*[!0-9]*) fail "no puedo medir el espacio libre" ;; esac
+[ "$FREE_KB" -ge @NEED_KB@ ] || fail "hacen falta @NEED_KB@ KB en /cache y hay $FREE_KB"
+ui "Copiando el sistema..."
+unzip -o "$ZIP" "asteroid/*" -d "$NEW" >/dev/null 2>&1 || fail "no puedo copiar el sistema"
+N=$NEW/asteroid
+while read -r S F; do
+  [ -n "$F" ] || continue
+  G=$(wc -c < "$N/$F" 2>/dev/null | tr -d ' ')
+  [ "$G" = "$S" ] || fail "$F incompleto"
+done < "$T/asteroid/tamanos.txt"
+mkdir -p "$A/apps" "$A/data/tmp" || fail "crear carpetas"
+chmod 755 "$N/asteroid"
+for F in "$N/apps"/*.apk; do mv -f "$F" "$A/apps/$(basename "$F")" || fail "copiar $(basename "$F")"; done
+mv -f "$N/LICENSE" "$N/NOTICE" "$N/SOURCE.txt" "$A/" || fail "copiar licencias"
+rm -rf "$A/ota"; rm -f "$A/wifi-probando"
+mv -f "$N/asteroid" "$A/asteroid" || fail "activar el sistema"
+rm -rf "$NEW"; sync
+
+# 4. El arranque, y se relee
+ui "Escribiendo el arranque..."
+WROTE=1
+dd if="$T/boot2.img" of="$BOOT" bs=4096 conv=notrunc 2>/dev/null || dd if="$T/boot2.img" of="$BOOT" bs=4096 2>/dev/null || fail "escribir el arranque"
+sync
+[ -n "$ASTEROID_BOOT_DEV" ] || echo 3 > /proc/sys/vm/drop_caches
+head -c "$SIZE" "$BOOT" | cmp - "$T/boot2.img" || fail "el arranque no se ha escrito bien"
+rm -rf "$T"
+ilog "FIN OK"
+ui "Listo. Reinicia SIN borrar cache."
+ui "Si ASTEROID falla dos veces vuelve solo a TWRP."
+exit 0
