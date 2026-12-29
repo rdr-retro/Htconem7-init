@@ -6,7 +6,7 @@ funcione en un HTC One M7 con el núcleo que ya trae el teléfono y sin Android 
 **Estado: la v1 arranca en el teléfono** (2026-12-29): escritorio, táctil y búsqueda de redes Wi-Fi.
 La v2 se ve con sus colores y el PC ya encuentra su puerto USB.
 
-- **v4** (puesta en el teléfono; falta ver si completa la conexión): el Wi-Fi encontraba redes pero no se conectaba. `wpa_supplicant` no podía usar
+- **v4** (el teléfono ya se conecta): el Wi-Fi encontraba redes pero no se conectaba. `wpa_supplicant` no podía usar
   `nl80211` con el núcleo de HTC y caía a un método antiguo que no completa el intercambio de claves.
 - **v3** (actualización, sin probar aún en el teléfono): la animación de arranque iba a unos 2 fotogramas por segundo;
   el logotipo se amplía ahora con enteros y entre los cuatro núcleos.
@@ -74,7 +74,7 @@ y `ultimo-nucleo.txt`; el del instalador es `/cache/asteroid-install.log`.
 - Con la v1 instalada (según su registro): 296 eventos del táctil en un tramo de uso, 2 redes Wi-Fi a la vista
   y paso a TWRP desde el menú de apagado.
 
-Sin probar: las teclas bajo la pantalla, conectarse a una red. Sin hacer: GPU, sonido, cámara y teléfono.
+Sin probar: las teclas bajo la pantalla y actualizarse desde Ajustes. Sin hacer: GPU, sonido, cámara y teléfono.
 
 ## Compilar
 
