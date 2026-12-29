@@ -3,7 +3,12 @@
 Arranque, instalador y herramientas para que [ASTEROID](https://github.com/rdr-retro/Asteroid-Rust/tree/m7-boot)
 funcione en un HTC One M7 con el núcleo que ya trae el teléfono y sin Android debajo.
 
-**Estado: v1, sin arrancar todavía en el teléfono.** Lo comprobado está abajo.
+**Estado: la v1 arranca en el teléfono** (2026-12-29): escritorio, táctil y búsqueda de redes Wi-Fi.
+La v2 arregla los colores y prueba otro camino para el puente USB; está sin probar en el teléfono.
+
+- **v2**: la pantalla ya no sale roja (el controlador `msmfb` declara el orden de los colores al revés)
+  y el puente USB usa `usb_function_switch`, el interruptor de HTC.
+- **v1**: primer arranque. Todo se veía rojo y el puente USB no funcionaba.
 
 ## El teléfono
 
@@ -35,7 +40,7 @@ y el procesador usa el gobernador `ondemand`, porque aquí no corre el programa 
 Bootloader desbloqueado y TWRP.
 
 1. Copia de seguridad en TWRP.
-2. TWRP → Install → `asteroid-m7-v1.zip`. El instalador guarda antes el arranque en
+2. TWRP → Install → `asteroid-m7-v2.zip`. El instalador guarda antes el arranque en
    `/sdcard/asteroid-backup/boot-m7-original.img`; guárdalo también en el PC.
 3. Reinicia **sin borrar cache**: el sistema vive ahí.
 
@@ -57,8 +62,10 @@ y `ultimo-nucleo.txt`; el del instalador es `/cache/asteroid-install.log`.
   a 1080×1920 el escritorio y Ajustes. Mover la cortina y el cajón cuesta unos 43 ms por fotograma.
 - A mano, desde TWRP: el Wi-Fi enciende con el firmware y la calibración del teléfono.
 
-Sin probar: el arranque real con el núcleo de HTC, la pantalla, el táctil y sus teclas, conectarse
-a una red y el puente USB. Sin hacer: GPU, sonido, cámara y teléfono.
+- Con la v1 instalada (según su registro): 296 eventos del táctil en un tramo de uso, 2 redes Wi-Fi a la vista
+  y paso a TWRP desde el menú de apagado.
+
+Sin probar: las teclas bajo la pantalla, conectarse a una red y el puente USB de la v2. Sin hacer: GPU, sonido, cámara y teléfono.
 
 ## Compilar
 

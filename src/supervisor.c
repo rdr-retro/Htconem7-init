@@ -73,7 +73,7 @@ static void px(int x,int y,u32 c){
   if(bpp==16){ u32 v=((c>>19)&31)<<11|((c>>10)&63)<<5|((c>>3)&31);
     p[0]=v&255;p[1]=v>>8; }
   else if(bpp==24){ p[0]=c&255;p[1]=(c>>8)&255;p[2]=(c>>16)&255; }
-  else if(var[8]==0){ p[0]=(c>>16)&255;p[1]=(c>>8)&255;p[2]=c&255;p[3]=255; }
+  else if(var[8]==0||var[8]==24){ /* msmfb dice 24, pero el rojo es el primer byte */ p[0]=(c>>16)&255;p[1]=(c>>8)&255;p[2]=c&255;p[3]=255; }
   else { p[0]=c&255;p[1]=(c>>8)&255;p[2]=(c>>16)&255;p[3]=255; }
 }
 static void fill(u32 c){
